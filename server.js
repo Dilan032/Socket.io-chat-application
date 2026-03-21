@@ -1,7 +1,15 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const admin = require('firebase-admin');
+const serviceAccount = require('./serviceAccountKey.json');
 
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+    databaseURL: "https://my-chat-app-3aef3-default-rtdb.firebaseio.com"
+});
+
+const db = admin.database();
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
@@ -13,16 +21,26 @@ app.get('/', (req, res) => {
 
 // socket connecion
 io.on('connection', (socket) => {
-    console.log(`User connected: ${socket.id}`); 
+    console.log(`User connected: ${socket.id}`);
 
-    socket.on('chat message', (msg) => {
-        // message received from client
-        console.log('Received: ' + msg);
+    db.ref('messages').once('value', (snapshot) => {
+        const historyData = snapshot.val();
+        if (historyData) {
+            socket.emit('load history', historyData);
+        }
+    });
 
-        // sent message to all clients
-        io.emit('chat message', {
-            text: msg, 
-            senderId: socket.id
+    socket.on('chat message', (incomingData) => {
+        const messageData = {
+            text: incomingData.text,
+            senderId: incomingData.senderId, 
+            timestamp: admin.database.ServerValue.TIMESTAMP
+        };
+
+        db.ref('messages').push(messageData, (error) => {
+            if (!error) {
+                io.emit('chat message', messageData);
+            }
         });
     });
 
@@ -30,7 +48,6 @@ io.on('connection', (socket) => {
         console.log('User disconnected');
     });
 });
-
 
 const PORT = 3000;
 server.listen(PORT, () => {

@@ -1,19 +1,18 @@
 <!doctype html>
 <html>
   <head>
-    <title>Socket.io Chat</title>
+    <title>socket.io | Firebase Chat</title>
     <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
       rel="stylesheet"
-      integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-      crossorigin="anonymous"
     />
     <style>
       body {
         height: 100vh;
         display: flex;
         flex-direction: column;
-        background-color: #f8f9fa;
+        background-color: #f0f2f5;
+        margin: 0;
       }
       #messages {
         list-style-type: none;
@@ -21,88 +20,106 @@
         padding: 20px;
         flex-grow: 1;
         overflow-y: auto;
+        display: flex;
+        flex-direction: column;
       }
-
       #messages li {
-        padding: 8px 15px;
-        border-radius: 20px;
-        margin-bottom: 10px;
+        padding: 10px 15px;
+        border-radius: 18px;
+        margin-bottom: 8px;
         max-width: 70%;
         word-wrap: break-word;
+        font-family: sans-serif;
       }
-
       .my-msg {
-        background-color: #0d6efd;
+        background-color: #0084ff;
         color: white;
         align-self: flex-end;
-        margin-left: auto;
+        border-bottom-right-radius: 2px !important;
       }
-
       .other-msg {
-        background-color: #e9ecef;
-        color: #212529;
+        background-color: #e4e6eb;
+        color: black;
         align-self: flex-start;
+        border-bottom-left-radius: 2px !important;
       }
-
       .input-area {
         background: white;
         padding: 15px;
-        border-top: 1px solid #dee2e6;
+        border-top: 1px solid #ddd;
       }
     </style>
   </head>
-
-  <body class="d-flex flex-column h-100">
+  <body>
     <div class="bg-primary text-white p-3 shadow-sm">
-      <h5 class="mb-0">Socket.io Chat</h5>
+      <h5>socket.io chat</h5>
     </div>
-
-    <div class="container">
-      <ul id="messages" class="d-flex flex-column"></ul>
-
-      <div class="input-area">
-        <form id="form" class="container-fluid">
-          <div class="input-group">
-            <input
-              id="input"
-              autocomplete="off"
-              type="text"
-              class="form-control"
-              placeholder="Write a message..."
-            />
-            <button type="submit" class="btn btn-primary px-4">Send</button>
+    <div class="col-12 d-flex justify-content-center">
+      <div class="col-6 bg-primary-subtle position-relative border border-dark-subtle" style="height: 85vh;">
+        <!-- message list -->
+        <ul id="messages"></ul>
+        <div class="fixed-bottom w-50 mx-auto">
+          <div class="input-area border border-dark-subtle rounded">
+            <form id="form" class="input-group">
+              <input
+                id="input"
+                autocomplete="off"
+                class="form-control"
+                placeholder="Type a message..."
+              />
+              <button class="btn btn-primary">Send</button>
+            </form>
           </div>
-        </form>
+        </div>
       </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
       const socket = io();
-      const form = document.querySelector("#form");
-      const input = document.querySelector("#input");
-      const messages = document.querySelector("#messages");
 
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        if (input.value) {
-          socket.emit("chat message", input.value);
-          input.value = "";
-        }
-      });
+      if (!localStorage.getItem("myChatId")) {
+        localStorage.setItem(
+          "myChatId",
+          "user_" + Math.random().toString(36).substr(2, 9),
+        );
+      }
+      const myUniqueId = localStorage.getItem("myChatId");
 
-      socket.on("chat message", (msg) => {
+      const messagesContainer = document.querySelector("#messages");
+
+      function displayMessage(msg) {
         const item = document.createElement("li");
         item.textContent = msg.text;
 
-        if (msg.senderId === socket.id) {
+        if (msg.senderId === myUniqueId) {
           item.classList.add("my-msg");
         } else {
           item.classList.add("other-msg");
         }
 
-        messages.appendChild(item);
-        window.scrollTo(0, document.body.scrollHeight);
+        messagesContainer.appendChild(item);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+
+      document.querySelector("#form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.querySelector("#input");
+        if (input.value) {
+          socket.emit("chat message", {
+            text: input.value,
+            senderId: myUniqueId,
+          });
+          input.value = "";
+        }
+      });
+
+      socket.on("chat message", (msg) => displayMessage(msg));
+
+      socket.on("load history", (historyData) => {
+        if (historyData) {
+          Object.values(historyData).forEach((msg) => displayMessage(msg));
+        }
       });
     </script>
   </body>
